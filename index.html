@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoiceStudio — TTS para Vídeos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --surface2: #18181f;
+      --border: #ffffff0f;
+      --border-hover: #ffffff1a;
+      --accent: #a78bfa;
+      --accent-dim: #a78bfa22;
+      --accent-glow: #a78bfa44;
+      --text: #f0eeff;
+      --text-2: #8b85a8;
+      --text-3: #4a4560;
+      --success: #34d399;
+      --danger: #f87171;
+      --warning: #fbbf24;
+      --mono: 'DM Mono', monospace;
+      --display: 'Syne', sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--display);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Noise texture overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+    /* ── HEADER ── */
+    header {
+      display: flex; align-items: center; gap: 16px;
+      padding-bottom: 2rem;
+      border-bottom: 0.5px solid var(--border);
+      margin-bottom: 2rem;
+      animation: fadeUp 0.5s ease both;
+    }
+
+    .logo-mark {
+      width: 44px; height: 44px;
+      background: var(--accent-dim);
+      border: 0.5px solid var(--accent-glow);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+
+    header h1 {
+      font-size: 22px; font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, var(--text) 0%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    header p { font-size: 13px; color: var(--text-2); font-family: var(--mono); margin-top: 2px; }
+
+    .header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+    .credits-badge {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--surface2);
+      border: 0.5px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px; font-family: var(--mono);
+      color: var(--text-2);
+    }
+
+    .credits-badge span { color: var(--success); font-weight: 500; }
+
+    /* ── API KEY SETUP ── */
+    .setup-banner {
+      background: var(--surface);
+      border: 0.5px solid var(--accent-glow);
+      border-radius: 16px;
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+      display: flex; align-items: center; gap: 16px;
+      animation: fadeUp 0.5s 0.1s ease both;
+    }
+
+    .setup-banner.hidden { display: none; }
+
+    .setup-icon { font-size: 24px; flex-shrink: 0; }
+
+    .setup-text h3 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+    .setup-text p { font-size: 13px; color: var(--text-2); font-family: var(--mono); }
+
+    .setup-form { margin-left: auto; display: flex; gap: 8px; flex-shrink: 0; }
+
+    /* ── GRID LAYOUT ── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 16px;
+      animation: fadeUp 0.5s 0.2s ease both;
+    }
+
+    @media (max-width: 700px) { .main-grid { grid-template-columns: 1fr; } }
+
+    .left-col { display: flex; flex-direction: column; gap: 16px; }
+    .right-col { display: flex; flex-direction: column; gap: 16px; }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: 16px;
+      padding: 1.25rem;
+      transition: border-color 0.2s;
+    }
+
+    .card:hover { border-color: var(--border-hover); }
+
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 1rem;
+    }
+
+    .card-label {
+      font-size: 10px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--text-3);
+      font-family: var(--mono);
+    }
+
+    /* ── INPUTS ── */
+    input[type=text], input[type=password], textarea, select {
+      width: 100%;
+      background: var(--surface2);
+      border: 0.5px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type=text]:focus, input[type=password]:focus,
+    textarea:focus, select:focus {
+      border-color: var(--accent-glow);
+    }
+
+    textarea { resize: vertical; min-height: 140px; line-height: 1.7; }
+
+    select option { background: var(--surface2); }
+
+    /* ── BUTTONS ── */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-family: var(--display);
+      font-size: 13px; font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      border: none;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0a0a0f;
+    }
+
+    .btn-primary:hover { background: #b9a0fc; transform: translateY(-1px); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-2);
+      border: 0.5px solid var(--border);
+    }
+
+    .btn-ghost:hover { background: var(--surface2); color: var(--text); border-color: var(--border-hover); }
+
+    .btn-danger {
+      background: transparent;
+      color: var(--danger);
+      border: 0.5px solid #f8717133;
+    }
+
+    .btn-danger:hover { background: #f8717111; }
+
+    .btn-full { width: 100%; }
+
+    /* ── VOICE LIST ── */
+    .voice-list { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; }
+
+    .voice-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px;
+      background: var(--surface2);
+      border: 0.5px solid transparent;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .voice-item:hover { border-color: var(--border-hover); }
+    .voice-item.active { border-color: var(--accent-glow); background: var(--accent-dim); }
+
+    .voice-avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; font-family: var(--mono);
+      flex-shrink: 0;
+    }
+
+    .voice-info { flex: 1; min-width: 0; }
+    .voice-name { font-size: 13px; font-weight: 600; color: var(--text); }
+    .voice-meta { font-size: 11px; color: var(--text-2); font-family: var(--mono); margin-top: 1px; }
+
+    .voice-tag {
+      font-size: 10px; padding: 2px 7px;
+      border-radius: 100px; font-family: var(--mono);
+      font-weight: 500;
+    }
+
+    .tag-cloned { background: #a78bfa22; color: var(--accent); }
+    .tag-premade { background: #34d39922; color: var(--success); }
+
+    .voice-play {
+      width: 26px; height: 26px;
+      background: transparent;
+      border: 0.5px solid var(--border);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 11px;
+      color: var(--text-2);
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+
+    .voice-play:hover { border-color: var(--accent-glow); color: var(--accent); }
+
+    /* ── SLIDERS ── */
+    .slider-row { margin-bottom: 12px; }
+
+    .slider-label {
+      display: flex; justify-content: space-between;
+      font-size: 12px; color: var(--text-2);
+      font-family: var(--mono); margin-bottom: 6px;
+    }
+
+    .slider-label span:last-child { color: var(--accent); font-weight: 500; }
+
+    input[type=range] {
+      width: 100%; height: 3px;
+      -webkit-appearance: none; appearance: none;
+      background: var(--border-hover);
+      border-radius: 2px; outline: none; border: none; padding: 0;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+
+    input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+    /* ── AUDIO PLAYER ── */
+    .audio-player {
+      background: var(--surface2);
+      border: 0.5px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+    }
+
+    .player-info { margin-bottom: 10px; }
+    .player-filename { font-size: 13px; font-weight: 600; font-family: var(--mono); color: var(--text); }
+    .player-meta { font-size: 11px; color: var(--text-2); font-family: var(--mono); margin-top: 2px; }
+
+    .player-controls {
+      display: flex; align-items: center; gap: 10px;
+    }
+
+    .play-btn {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: var(--accent); color: #0a0a0f;
+      border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; flex-shrink: 0;
+      transition: all 0.15s;
+    }
+
+    .play-btn:hover { background: #b9a0fc; transform: scale(1.05); }
+
+    .progress-bar {
+      flex: 1; height: 3px;
+      background: var(--border-hover); border-radius: 2px;
+      overflow: hidden; cursor: pointer;
+    }
+
+    .progress-fill {
+      height: 100%; background: var(--accent);
+      border-radius: 2px; width: 0%;
+      transition: width 0.1s linear;
+    }
+
+    .player-time { font-size: 11px; font-family: var(--mono); color: var(--text-2); min-width: 60px; text-align: right; }
+
+    audio { display: none; }
+
+    /* ── OUTPUT ACTIONS ── */
+    .output-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .output-actions .btn { flex: 1; font-size: 12px; padding: 8px; }
+
+    /* ── HISTORY ── */
+    .history-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px;
+      background: var(--surface2);
+      border-radius: 10px;
+      border: 0.5px solid var(--border);
+    }
+
+    .history-icon {
+      width: 30px; height: 30px; border-radius: 8px;
+      background: var(--accent-dim); color: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; flex-shrink: 0;
+    }
+
+    .history-text { flex: 1; min-width: 0; }
+    .history-title { font-size: 12px; font-weight: 500; font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .history-meta { font-size: 11px; color: var(--text-2); margin-top: 1px; font-family: var(--mono); }
+
+    .history-dl {
+      background: transparent; border: 0.5px solid var(--border);
+      border-radius: 6px; padding: 5px 8px;
+      color: var(--text-2); font-size: 12px; cursor: pointer;
+      transition: all 0.15s; text-decoration: none;
+      display: flex; align-items: center;
+    }
+
+    .history-dl:hover { color: var(--accent); border-color: var(--accent-glow); }
+
+    /* ── CLONE SECTION ── */
+    .drop-zone {
+      border: 1.5px dashed var(--border-hover);
+      border-radius: 12px;
+      padding: 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--accent-glow);
+      background: var(--accent-dim);
+    }
+
+    .drop-zone p { font-size: 13px; color: var(--text-2); font-family: var(--mono); margin-top: 6px; }
+    .drop-zone span { font-size: 11px; color: var(--text-3); font-family: var(--mono); }
+
+    .file-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .file-chip {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--surface2); border: 0.5px solid var(--border);
+      border-radius: 8px; padding: 7px 10px;
+      font-size: 12px; font-family: var(--mono);
+    }
+    .file-chip span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-chip button { background: none; border: none; color: var(--text-3); cursor: pointer; font-size: 14px; }
+    .file-chip button:hover { color: var(--danger); }
+
+    /* ── TABS ── */
+    .tabs { display: flex; gap: 4px; background: var(--surface2); border-radius: 10px; padding: 4px; margin-bottom: 1rem; }
+    .tab {
+      flex: 1; padding: 8px; border-radius: 7px;
+      background: transparent; border: none;
+      font-family: var(--display); font-size: 13px; font-weight: 500;
+      color: var(--text-2); cursor: pointer; transition: all 0.15s;
+    }
+    .tab.active { background: var(--surface); color: var(--text); box-shadow: 0 0 0 0.5px var(--border); }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── STATUS / ALERTS ── */
+    .alert {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 10px 14px; border-radius: 10px;
+      font-size: 13px; font-family: var(--mono);
+      margin-bottom: 12px;
+    }
+    .alert-success { background: #34d39911; border: 0.5px solid #34d39933; color: var(--success); }
+    .alert-error { background: #f8717111; border: 0.5px solid #f8717133; color: var(--danger); }
+    .alert-info { background: var(--accent-dim); border: 0.5px solid var(--accent-glow); color: var(--accent); }
+    .alert.hidden { display: none; }
+
+    /* ── LOADING ── */
+    .spinner {
+      width: 16px; height: 16px; border: 2px solid transparent;
+      border-top-color: currentColor; border-radius: 50%;
+      animation: spin 0.7s linear infinite; display: inline-block;
+    }
+
+    .generating-overlay {
+      display: none; text-align: center; padding: 2rem;
+    }
+    .generating-overlay.visible { display: block; }
+
+    .waveform-anim {
+      display: flex; align-items: center; justify-content: center;
+      gap: 3px; height: 40px; margin: 1rem auto;
+    }
+
+    .wbar {
+      width: 4px; background: var(--accent); border-radius: 2px;
+      animation: wave 1.2s ease-in-out infinite;
+    }
+
+    .wbar:nth-child(1) { animation-delay: 0s; }
+    .wbar:nth-child(2) { animation-delay: 0.1s; }
+    .wbar:nth-child(3) { animation-delay: 0.2s; }
+    .wbar:nth-child(4) { animation-delay: 0.3s; }
+    .wbar:nth-child(5) { animation-delay: 0.4s; }
+    .wbar:nth-child(6) { animation-delay: 0.3s; }
+    .wbar:nth-child(7) { animation-delay: 0.2s; }
+    .wbar:nth-child(8) { animation-delay: 0.1s; }
+
+    @keyframes wave {
+      0%,100% { height: 6px; }
+      50% { height: 32px; }
+    }
+
+    /* ── CHAR COUNTER ── */
+    .textarea-wrap { position: relative; }
+    .char-count {
+      position: absolute; bottom: 10px; right: 12px;
+      font-size: 11px; font-family: var(--mono); color: var(--text-3);
+    }
+    .char-count.warn { color: var(--warning); }
+    .char-count.over { color: var(--danger); }
+
+    /* ── MODEL SELECT ── */
+    .model-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .model-pill {
+      padding: 6px 12px;
+      border: 0.5px solid var(--border);
+      border-radius: 100px;
+      font-size: 12px; font-family: var(--mono);
+      cursor: pointer; background: transparent;
+      color: var(--text-2); transition: all 0.15s;
+    }
+    .model-pill.active { background: var(--accent-dim); border-color: var(--accent-glow); color: var(--accent); }
+    .model-pill:hover:not(.active) { background: var(--surface2); color: var(--text); }
+
+    /* ── ANIMATIONS ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-hover); border-radius: 2px; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-mark">🎙️</div>
+    <div>
+      <h1>VoiceStudio</h1>
+      <p>elevenlabs api · powered by ai</p>
+    </div>
+    <div class="header-right">
+      <div class="credits-badge" id="credits-badge" style="display:none">
+        🔋 <span id="credits-left">—</span> chars restantes
+      </div>
+      <button class="btn btn-ghost" id="settings-btn" onclick="toggleSettings()" style="font-size:13px">⚙ Config</button>
+    </div>
+  </header>
+
+  <!-- SETUP API KEY BANNER -->
+  <div class="setup-banner" id="setup-banner">
+    <div class="setup-icon">🔑</div>
+    <div class="setup-text">
+      <h3>Configure sua API Key do ElevenLabs</h3>
+      <p>Crie conta em elevenlabs.io → Profile → API Key</p>
+    </div>
+    <div class="setup-form">
+      <input type="password" id="api-key-input" placeholder="sk_..." style="width:220px" />
+      <button class="btn btn-primary" onclick="saveApiKey()">Conectar</button>
+    </div>
+  </div>
+
+  <div id="alert-global" class="alert hidden"></div>
+
+  <!-- MAIN GRID -->
+  <div class="main-grid">
+
+    <!-- COLUNA ESQUERDA -->
+    <div class="left-col">
+
+      <!-- TABS: Gerar / Clonar Voz -->
+      <div class="card" style="padding: 1rem;">
+        <div class="tabs">
+          <button class="tab active" onclick="switchTab('generate')">🎵 Gerar Narração</button>
+          <button class="tab" onclick="switchTab('clone')">🧬 Clonar Voz</button>
+          <button class="tab" onclick="switchTab('history')">📂 Histórico</button>
+        </div>
+
+        <!-- TAB: GERAR -->
+        <div class="tab-panel active" id="tab-generate">
+
+          <!-- Texto -->
+          <div style="margin-bottom: 12px;">
+            <div class="card-label" style="margin-bottom: 8px;">Roteiro / Texto</div>
+            <div class="textarea-wrap">
+              <textarea id="tts-text" placeholder="Cole aqui o roteiro do seu vídeo..." oninput="updateCharCount()"></textarea>
+              <span class="char-count" id="char-count">0 / 5000</span>
+            </div>
+          </div>
+
+          <!-- Modelo -->
+          <div style="margin-bottom: 12px;">
+            <div class="card-label" style="margin-bottom: 8px;">Modelo de IA</div>
+            <div class="model-pills">
+              <button class="model-pill active" data-model="eleven_multilingual_v2" onclick="selectModel(this)">Multilingual v2 ✦ PT-BR</button>
+              <button class="model-pill" data-model="eleven_turbo_v2_5" onclick="selectModel(this)">Turbo v2.5 ⚡</button>
+              <button class="model-pill" data-model="eleven_monolingual_v1" onclick="selectModel(this)">Monolingual v1</button>
+            </div>
+          </div>
+
+          <!-- Configurações de voz -->
+          <div style="margin-bottom: 16px;">
+            <div class="card-label" style="margin-bottom: 10px;">Parâmetros de Voz</div>
+
+            <div class="slider-row">
+              <div class="slider-label"><span>Estabilidade</span><span id="v-stability">50%</span></div>
+              <input type="range" min="0" max="100" value="50" step="1" id="stability"
+                oninput="document.getElementById('v-stability').textContent=this.value+'%'" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label"><span>Similaridade</span><span id="v-similarity">75%</span></div>
+              <input type="range" min="0" max="100" value="75" step="1" id="similarity"
+                oninput="document.getElementById('v-similarity').textContent=this.value+'%'" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label"><span>Estilo (expressividade)</span><span id="v-style">0%</span></div>
+              <input type="range" min="0" max="100" value="0" step="1" id="style"
+                oninput="document.getElementById('v-style').textContent=this.value+'%'" />
+            </div>
+
+            <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-2); font-family:var(--mono); cursor:pointer;">
+              <input type="checkbox" id="speaker-boost" checked style="width:auto; accent-color:var(--accent)" />
+              Speaker Boost (melhora clareza)
+            </label>
+          </div>
+
+          <!-- Formato -->
+          <div style="margin-bottom: 16px; display:flex; gap:10px;">
+            <div style="flex:1">
+              <div class="card-label" style="margin-bottom:6px;">Formato de saída</div>
+              <select id="output-format">
+                <option value="mp3_44100_128">MP3 · 44.1kHz · 128kbps</option>
+                <option value="mp3_44100_192">MP3 · 44.1kHz · 192kbps</option>
+                <option value="pcm_44100">WAV · 44.1kHz (sem compressão)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Gerar -->
+          <div id="generating-overlay" class="generating-overlay">
+            <div class="waveform-anim">
+              <div class="wbar"></div><div class="wbar"></div><div class="wbar"></div>
+              <div class="wbar"></div><div class="wbar"></div><div class="wbar"></div>
+              <div class="wbar"></div><div class="wbar"></div>
+            </div>
+            <p style="font-size:14px; color:var(--text-2); font-family:var(--mono);" id="gen-status">Sintetizando narração...</p>
+          </div>
+
+          <div id="output-section" style="display:none; margin-bottom:12px;">
+            <div class="card-label" style="margin-bottom:8px;">✅ Narração Gerada</div>
+            <div class="audio-player">
+              <div class="player-info">
+                <div class="player-filename" id="player-filename">narracao.mp3</div>
+                <div class="player-meta" id="player-meta">—</div>
+              </div>
+              <div class="player-controls">
+                <button class="play-btn" id="play-btn" onclick="togglePlay()">▶</button>
+                <div class="progress-bar" onclick="seekAudio(event)">
+                  <div class="progress-fill" id="progress-fill"></div>
+                </div>
+                <span class="player-time" id="player-time">0:00</span>
+              </div>
+            </div>
+            <audio id="audio-el"></audio>
+            <div class="output-actions">
+              <a class="btn btn-ghost" id="download-btn" download>⬇ Baixar MP3</a>
+              <button class="btn btn-ghost" onclick="copyAudioLink()">🔗 Copiar link</button>
+            </div>
+          </div>
+
+          <button class="btn btn-primary btn-full" id="gen-btn" onclick="generateTTS()">
+            🎙️ Gerar Narração
+          </button>
+        </div>
+
+        <!-- TAB: CLONAR VOZ -->
+        <div class="tab-panel" id="tab-clone">
+          <div id="alert-clone" class="alert hidden" style="margin-bottom:12px;"></div>
+
+          <div style="margin-bottom:12px;">
+            <div class="card-label" style="margin-bottom:6px;">Nome da voz clonada</div>
+            <input type="text" id="clone-name" placeholder="Ex: Minha Voz, Narrador Principal..." />
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <div class="card-label" style="margin-bottom:6px;">Descrição (opcional)</div>
+            <input type="text" id="clone-desc" placeholder="Tom de voz, características..." />
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <div class="card-label" style="margin-bottom:8px;">Amostras de áudio (1–25 arquivos)</div>
+            <div class="drop-zone" id="drop-zone" onclick="document.getElementById('audio-files').click()"
+              ondragover="event.preventDefault(); this.classList.add('drag-over')"
+              ondragleave="this.classList.remove('drag-over')"
+              ondrop="handleFileDrop(event)">
+              🎵
+              <p>Clique ou arraste arquivos de áudio</p>
+              <span>MP3, WAV, M4A · Mínimo 1 min de áudio no total · Sem ruído de fundo</span>
+            </div>
+            <input type="file" id="audio-files" multiple accept="audio/*" style="display:none" onchange="handleFileSelect()" />
+            <div class="file-list" id="file-list"></div>
+          </div>
+
+          <button class="btn btn-primary btn-full" id="clone-btn" onclick="cloneVoice()">
+            🧬 Clonar Minha Voz
+          </button>
+        </div>
+
+        <!-- TAB: HISTÓRICO -->
+        <div class="tab-panel" id="tab-history">
+          <div id="history-list" style="display:flex; flex-direction:column; gap:8px;">
+            <p style="font-size:13px; color:var(--text-2); font-family:var(--mono); text-align:center; padding:2rem 0;">
+              Nenhuma geração ainda.<br />Gere uma narração para ver o histórico aqui.
+            </p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- COLUNA DIREITA -->
+    <div class="right-col">
+
+      <!-- SELETOR DE VOZ -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-label">Vozes disponíveis</div>
+          <button class="btn btn-ghost" style="font-size:11px; padding:5px 10px;" onclick="loadVoices()">↻ Atualizar</button>
+        </div>
+        <div class="voice-list" id="voice-list">
+          <p style="font-size:12px; color:var(--text-3); font-family:var(--mono); text-align:center; padding:1rem;">
+            Conecte sua API Key para ver as vozes
+          </p>
+        </div>
+      </div>
+
+      <!-- INFO DA CONTA -->
+      <div class="card" id="account-card" style="display:none">
+        <div class="card-label" style="margin-bottom:10px;">Conta ElevenLabs</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div style="background:var(--surface2); border-radius:10px; padding:10px;">
+            <div style="font-size:10px; font-family:var(--mono); color:var(--text-3); margin-bottom:4px;">PLANO</div>
+            <div style="font-size:14px; font-weight:600;" id="acc-plan">—</div>
+          </div>
+          <div style="background:var(--surface2); border-radius:10px; padding:10px;">
+            <div style="font-size:10px; font-family:var(--mono); color:var(--text-3); margin-bottom:4px;">CHARS RESTANTES</div>
+            <div style="font-size:14px; font-weight:600; color:var(--success);" id="acc-chars">—</div>
+          </div>
+        </div>
+        <button class="btn btn-danger btn-full" style="margin-top:10px; font-size:12px;" onclick="logout()">Desconectar API Key</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── CONFIG ──────────────────────────────────────────────────────────────────
+// IMPORTANTE: Troque pela URL do seu backend no Railway após o deploy!
+const BACKEND_URL = localStorage.getItem('vs_backend_url') || 'http://localhost:3000';
+
+let apiKey = localStorage.getItem('vs_api_key') || '';
+let selectedVoiceId = '';
+let selectedModel = 'eleven_multilingual_v2';
+let currentAudioBlob = null;
+let cloneFiles = [];
+let history = JSON.parse(localStorage.getItem('vs_history') || '[]');
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  if (apiKey) {
+    document.getElementById('setup-banner').classList.add('hidden');
+    loadVoices();
+    loadAccount();
+  }
+  renderHistory();
+  setupAudioListeners();
+});
+
+// ─── API KEY ──────────────────────────────────────────────────────────────────
+function saveApiKey() {
+  const key = document.getElementById('api-key-input').value.trim();
+  if (!key) return showAlert('alert-global', 'error', 'Digite sua API Key');
+  apiKey = key;
+  localStorage.setItem('vs_api_key', key);
+  document.getElementById('setup-banner').classList.add('hidden');
+  showAlert('alert-global', 'success', '✅ API Key salva! Carregando vozes...');
+  loadVoices();
+  loadAccount();
+}
+
+function logout() {
+  apiKey = '';
+  localStorage.removeItem('vs_api_key');
+  document.getElementById('setup-banner').classList.remove('hidden');
+  document.getElementById('voice-list').innerHTML = '<p style="font-size:12px; color:var(--text-3); font-family:var(--mono); text-align:center; padding:1rem;">Conecte sua API Key para ver as vozes</p>';
+  document.getElementById('account-card').style.display = 'none';
+}
+
+function toggleSettings() {
+  const banner = document.getElementById('setup-banner');
+  if (apiKey) {
+    const url = prompt('URL do backend (Railway):', BACKEND_URL);
+    if (url) localStorage.setItem('vs_backend_url', url);
+  } else {
+    banner.classList.toggle('hidden');
+  }
+}
+
+// ─── API CALLS ────────────────────────────────────────────────────────────────
+async function apiFetch(path, opts = {}) {
+  const url = (localStorage.getItem('vs_backend_url') || BACKEND_URL) + path;
+  const res = await fetch(url, {
+    ...opts,
+    headers: { 'x-api-key': apiKey, ...(opts.headers || {}) }
+  });
+  return res;
+}
+
+// ─── CARREGAR VOZES ───────────────────────────────────────────────────────────
+async function loadVoices() {
+  if (!apiKey) return;
+  const list = document.getElementById('voice-list');
+  list.innerHTML = '<p style="font-size:12px; color:var(--text-3); font-family:var(--mono); text-align:center; padding:1rem;"><span class="spinner"></span> Carregando...</p>';
+
+  try {
+    const res = await apiFetch('/api/voices');
+    if (!res.ok) throw new Error((await res.json()).error || 'Erro ao carregar vozes');
+    const { voices } = await res.json();
+
+    const colors = ['#a78bfa','#34d399','#60a5fa','#fb923c','#f472b6','#fbbf24'];
+    list.innerHTML = voices.map((v, i) => {
+      const initials = v.name.slice(0, 2).toUpperCase();
+      const color = colors[i % colors.length];
+      const cat = v.category === 'cloned' ? 'cloned' : 'premade';
+      const catLabel = v.category === 'cloned' ? 'Clonada' : 'ElevenLabs';
+      return `
+        <div class="voice-item ${i === 0 ? 'active' : ''}" id="vi-${v.voice_id}" onclick="selectVoice('${v.voice_id}', this)">
+          <div class="voice-avatar" style="background:${color}22; color:${color}">${initials}</div>
+          <div class="voice-info">
+            <div class="voice-name">${v.name}</div>
+            <div class="voice-meta">${v.labels?.accent || v.labels?.gender || '—'} · ${v.labels?.use_case || ''}</div>
+          </div>
+          <span class="voice-tag tag-${cat}">${catLabel}</span>
+          ${v.preview_url ? `<button class="voice-play" onclick="event.stopPropagation(); previewVoice('${v.preview_url}')">▶</button>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    // Seleciona primeira voz
+    if (voices.length > 0) selectedVoiceId = voices[0].voice_id;
+
+  } catch (err) {
+    list.innerHTML = `<p style="font-size:12px; color:var(--danger); font-family:var(--mono); text-align:center; padding:1rem;">⚠ ${err.message}</p>`;
+  }
+}
+
+function selectVoice(id, el) {
+  document.querySelectorAll('.voice-item').forEach(v => v.classList.remove('active'));
+  el.classList.add('active');
+  selectedVoiceId = id;
+}
+
+function previewVoice(url) {
+  new Audio(url).play().catch(() => {});
+}
+
+// ─── CARREGAR CONTA ───────────────────────────────────────────────────────────
+async function loadAccount() {
+  if (!apiKey) return;
+  try {
+    const res = await apiFetch('/api/user');
+    if (!res.ok) return;
+    const data = await res.json();
+    const remaining = data.character_limit - data.character_count;
+    document.getElementById('acc-plan').textContent = data.tier || 'Free';
+    document.getElementById('acc-chars').textContent = remaining.toLocaleString('pt-BR');
+    document.getElementById('credits-badge').style.display = 'flex';
+    document.getElementById('credits-left').textContent = remaining.toLocaleString('pt-BR');
+    document.getElementById('account-card').style.display = 'block';
+  } catch {}
+}
+
+// ─── GERAR TTS ────────────────────────────────────────────────────────────────
+async function generateTTS() {
+  if (!apiKey) return showAlert('alert-global', 'error', '🔑 Configure sua API Key primeiro');
+  const text = document.getElementById('tts-text').value.trim();
+  if (!text) return showAlert('alert-global', 'error', 'Escreva ou cole o roteiro antes de gerar');
+  if (!selectedVoiceId) return showAlert('alert-global', 'error', 'Selecione uma voz na lista');
+  if (text.length > 5000) return showAlert('alert-global', 'error', 'Máximo 5000 caracteres por geração');
+
+  const btn = document.getElementById('gen-btn');
+  btn.disabled = true;
+  document.getElementById('output-section').style.display = 'none';
+  document.getElementById('generating-overlay').classList.add('visible');
+  hideAlert('alert-global');
+
+  const steps = ['Conectando ao ElevenLabs...', 'Processando texto...', 'Sintetizando voz...', 'Preparando áudio...'];
+  let si = 0;
+  const statusEl = document.getElementById('gen-status');
+  const stepInterval = setInterval(() => { if (si < steps.length) statusEl.textContent = steps[si++]; }, 800);
+
+  try {
+    const res = await apiFetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text,
+        voice_id: selectedVoiceId,
+        stability: document.getElementById('stability').value / 100,
+        similarity_boost: document.getElementById('similarity').value / 100,
+        style: document.getElementById('style').value / 100,
+        use_speaker_boost: document.getElementById('speaker-boost').checked,
+        model_id: selectedModel,
+        output_format: document.getElementById('output-format').value
+      })
+    });
+
+    clearInterval(stepInterval);
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail?.message || err.error || 'Erro na geração');
+    }
+
+    const blob = await res.blob();
+    currentAudioBlob = blob;
+    const url = URL.createObjectURL(blob);
+    const filename = `narracao_${Date.now()}.mp3`;
+
+    const audioEl = document.getElementById('audio-el');
+    audioEl.src = url;
+
+    document.getElementById('player-filename').textContent = filename;
+    document.getElementById('player-meta').textContent =
+      `${selectedModel} · ${text.length} chars · ${document.getElementById('output-format').options[document.getElementById('output-format').selectedIndex].text}`;
+
+    const dlBtn = document.getElementById('download-btn');
+    dlBtn.href = url;
+    dlBtn.download = filename;
+
+    document.getElementById('output-section').style.display = 'block';
+    saveToHistory(text.slice(0, 60) + (text.length > 60 ? '...' : ''), filename, url);
+    loadAccount();
+
+  } catch (err) {
+    clearInterval(stepInterval);
+    showAlert('alert-global', 'error', '⚠ ' + err.message);
+  } finally {
+    document.getElementById('generating-overlay').classList.remove('visible');
+    btn.disabled = false;
+  }
+}
+
+// ─── AUDIO PLAYER ─────────────────────────────────────────────────────────────
+let isPlaying = false;
+
+function setupAudioListeners() {
+  const audio = document.getElementById('audio-el');
+  audio.addEventListener('timeupdate', () => {
+    if (!audio.duration) return;
+    const pct = (audio.currentTime / audio.duration) * 100;
+    document.getElementById('progress-fill').style.width = pct + '%';
+    document.getElementById('player-time').textContent = formatTime(audio.currentTime);
+  });
+  audio.addEventListener('ended', () => {
+    isPlaying = false;
+    document.getElementById('play-btn').textContent = '▶';
+    document.getElementById('progress-fill').style.width = '0%';
+  });
+}
+
+function togglePlay() {
+  const audio = document.getElementById('audio-el');
+  const btn = document.getElementById('play-btn');
+  if (isPlaying) {
+    audio.pause(); btn.textContent = '▶'; isPlaying = false;
+  } else {
+    audio.play(); btn.textContent = '⏸'; isPlaying = true;
+  }
+}
+
+function seekAudio(e) {
+  const audio = document.getElementById('audio-el');
+  if (!audio.duration) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  audio.currentTime = pct * audio.duration;
+}
+
+function formatTime(s) {
+  const m = Math.floor(s / 60);
+  return m + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+}
+
+function copyAudioLink() {
+  const url = document.getElementById('audio-el').src;
+  navigator.clipboard.writeText(url).then(() => showAlert('alert-global', 'success', '🔗 Link copiado!'));
+}
+
+// ─── CLONAR VOZ ───────────────────────────────────────────────────────────────
+function handleFileSelect() {
+  const files = Array.from(document.getElementById('audio-files').files);
+  files.forEach(f => { if (!cloneFiles.find(x => x.name === f.name)) cloneFiles.push(f); });
+  renderFileList();
+}
+
+function handleFileDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag-over');
+  const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('audio/'));
+  files.forEach(f => { if (!cloneFiles.find(x => x.name === f.name)) cloneFiles.push(f); });
+  renderFileList();
+}
+
+function renderFileList() {
+  const list = document.getElementById('file-list');
+  list.innerHTML = cloneFiles.map((f, i) => `
+    <div class="file-chip">
+      🎵 <span>${f.name} (${(f.size / 1024 / 1024).toFixed(1)} MB)</span>
+      <button onclick="removeFile(${i})">✕</button>
+    </div>
+  `).join('');
+}
+
+function removeFile(i) { cloneFiles.splice(i, 1); renderFileList(); }
+
+async function cloneVoice() {
+  if (!apiKey) return showAlert('alert-clone', 'error', '🔑 Configure sua API Key primeiro');
+  const name = document.getElementById('clone-name').value.trim();
+  if (!name) return showAlert('alert-clone', 'error', 'Digite um nome para a voz');
+  if (!cloneFiles.length) return showAlert('alert-clone', 'error', 'Adicione ao menos 1 arquivo de áudio');
+
+  const btn = document.getElementById('clone-btn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Clonando...';
+  hideAlert('alert-clone');
+
+  try {
+    const form = new FormData();
+    form.append('name', name);
+    form.append('description', document.getElementById('clone-desc').value);
+    cloneFiles.forEach(f => form.append('files', f));
+
+    const url = (localStorage.getItem('vs_backend_url') || BACKEND_URL) + '/api/clone-voice';
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'x-api-key': apiKey },
+      body: form
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || data.detail?.message || 'Erro na clonagem');
+
+    showAlert('alert-clone', 'success', `✅ Voz "${name}" clonada com sucesso! ID: ${data.voice_id}`);
+    cloneFiles = [];
+    renderFileList();
+    document.getElementById('clone-name').value = '';
+    document.getElementById('clone-desc').value = '';
+    loadVoices();
+
+  } catch (err) {
+    showAlert('alert-clone', 'error', '⚠ ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🧬 Clonar Minha Voz';
+  }
+}
+
+// ─── HISTÓRICO ────────────────────────────────────────────────────────────────
+function saveToHistory(text, filename, url) {
+  history.unshift({ text, filename, url, date: new Date().toLocaleString('pt-BR'), id: Date.now() });
+  if (history.length > 20) history.pop();
+  localStorage.setItem('vs_history', JSON.stringify(history.map(h => ({ ...h, url: '' }))));
+  renderHistory();
+  switchTab('history');
+  setTimeout(() => switchTab('generate'), 100);
+}
+
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  if (!history.length) {
+    list.innerHTML = '<p style="font-size:13px; color:var(--text-2); font-family:var(--mono); text-align:center; padding:2rem 0;">Nenhuma geração ainda.<br />Gere uma narração para ver o histórico aqui.</p>';
+    return;
+  }
+  list.innerHTML = history.map(h => `
+    <div class="history-item">
+      <div class="history-icon">🎵</div>
+      <div class="history-text">
+        <div class="history-title">${h.text}</div>
+        <div class="history-meta">${h.filename} · ${h.date}</div>
+      </div>
+      ${h.url ? `<a class="history-dl" href="${h.url}" download="${h.filename}">⬇</a>` : ''}
+    </div>
+  `).join('');
+}
+
+// ─── TABS ─────────────────────────────────────────────────────────────────────
+function switchTab(id) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    const ids = ['generate', 'clone', 'history'];
+    t.classList.toggle('active', ids[i] === id);
+  });
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+}
+
+// ─── MODELO ───────────────────────────────────────────────────────────────────
+function selectModel(el) {
+  document.querySelectorAll('.model-pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  selectedModel = el.dataset.model;
+}
+
+// ─── CHAR COUNT ───────────────────────────────────────────────────────────────
+function updateCharCount() {
+  const len = document.getElementById('tts-text').value.length;
+  const el = document.getElementById('char-count');
+  el.textContent = len + ' / 5000';
+  el.className = 'char-count' + (len > 4500 ? ' warn' : '') + (len > 5000 ? ' over' : '');
+}
+
+// ─── ALERTS ───────────────────────────────────────────────────────────────────
+function showAlert(id, type, msg) {
+  const el = document.getElementById(id);
+  el.className = 'alert alert-' + type;
+  el.textContent = msg;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => hideAlert(id), 5000);
+}
+
+function hideAlert(id) {
+  document.getElementById(id).className = 'alert hidden';
+}
+</script>
+</body>
+</html>
